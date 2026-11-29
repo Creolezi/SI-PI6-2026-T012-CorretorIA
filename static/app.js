@@ -96,6 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadMarketSummary();
     await loadBenchmarkResults();
     await loadYearlyTrends();
+    await loadBacktest();
   }
 
   function setupEventListeners() {
@@ -375,6 +376,42 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (err) {
       console.warn("Falha ao carregar benchmark:", err);
+    }
+  }
+
+  // Carrega o Backtest da Projeção Futura (MSE, RMSE, MAE, MAPE) gerado por ml/backtest_projecao.py
+  async function loadBacktest() {
+    const tbody = document.getElementById("backtest-table-body");
+    if (!tbody) return;
+    try {
+      const res = await fetch("/api/backtest");
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const nomes = {
+        tendencia_linear: "Tendência Linear (regressão no tempo)",
+        taxa_fixa_5_5: "Taxa Fixa de 5,5% ao ano (usada antes no site)",
+        cagr_historico: "Taxa Média Histórica (CAGR)",
+      };
+      const numero = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+
+      tbody.innerHTML = "";
+      Object.entries(data.geral).forEach(([metodo, m]) => {
+        const melhor = metodo === data.melhor_metodo;
+        const tr = document.createElement("tr");
+        if (melhor) tr.classList.add("benchmark-winner-row");
+        tr.innerHTML = `
+          <td><strong>${nomes[metodo] || metodo}</strong></td>
+          <td>${numero(m.mse)}</td>
+          <td><strong>${formatCurrency(m.rmse)}</strong></td>
+          <td>${formatCurrency(m.mae)}</td>
+          <td>${m.mape_pct}%</td>
+          <td>${melhor ? '<span class="badge-rank-winner">🏆 Menor erro • usado no site</span>' : '<span class="badge-rank-sub">-</span>'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      console.warn("Falha ao carregar backtest:", err);
     }
   }
 

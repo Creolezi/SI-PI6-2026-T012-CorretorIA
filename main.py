@@ -4,6 +4,7 @@ Projeto Integrador 6 - SI-PI6-2026-T012
 """
 
 import os
+import json
 from contextlib import asynccontextmanager
 from typing import Annotated, Optional
 from fastapi import FastAPI, HTTPException, Query
@@ -114,6 +115,19 @@ def get_benchmark():
     e métricas avaliadas no conjunto de teste cru (10% isolado) para os 5 modelos.
     """
     return engine.get_benchmark_results()
+
+
+@app.get("/api/backtest")
+def get_backtest():
+    """
+    Retorna o backtest da projeção futura: treina até 2022, prevê 2023-2026
+    e compara com o real (MSE, RMSE, MAE, MAPE). Gerado por ml/backtest_projecao.py.
+    """
+    caminho = os.path.join(os.path.dirname(__file__), "ml", "backtest_projecao_results.json")
+    if not os.path.exists(caminho):
+        raise HTTPException(status_code=404, detail="Rode 'python ml/backtest_projecao.py' para gerar o backtest.")
+    with open(caminho, encoding="utf-8") as f:
+        return json.load(f)
 
 
 @app.get("/api/yearly-trends")

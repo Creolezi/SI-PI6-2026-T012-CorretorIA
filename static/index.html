@@ -456,6 +456,72 @@
       </div>
     </section>
 
+    <!-- Seção de Backtest da Projeção Futura (MSE / RMSE) -->
+    <section class="card benchmark-section" id="backtest-section">
+      <div class="card-header">
+        <div class="benchmark-header-wrap">
+          <div>
+            <h2>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              Avaliação da Estimação Futura (Backtest com MSE e RMSE)
+            </h2>
+            <p class="card-subtitle">
+              Treinamos só com 2013–2022, prevemos 2023–2026 e comparamos com o valor real do m² (média dos 6 estados)
+            </p>
+          </div>
+          <span class="badge badge-kfold">Treino até 2022 • Teste 2023–2026</span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="market-table benchmark-table">
+          <thead>
+            <tr>
+              <th>Método de Projeção</th>
+              <th>MSE</th>
+              <th>RMSE (R$/m²)</th>
+              <th>MAE (R$/m²)</th>
+              <th>MAPE</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="backtest-table-body">
+            <!-- Renderizado dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+
+      <img src="backtest_projecao.png" alt="Gráfico do backtest por estado"
+           style="width: 100%; margin-top: 16px; border-radius: 8px; background: #fff;">
+
+      <div class="didactic-grid">
+        <div class="didactic-card kfold-card">
+          <div class="didactic-tag kfold">Como testamos</div>
+          <h4>Backtest (volta no tempo)</h4>
+          <p class="didactic-desc">
+            Não dá para medir o erro de 2030 porque ele ainda não aconteceu. Então fingimos estar em 2022, prevemos 2023–2026 e comparamos com o que realmente aconteceu.
+          </p>
+        </div>
+        <div class="didactic-card">
+          <div class="didactic-tag baseline">MSE</div>
+          <h4>Erro Quadrático Médio</h4>
+          <p class="didactic-desc">
+            Média dos erros elevados ao quadrado. Pune muito os erros grandes, mas fica em "reais ao quadrado", difícil de interpretar.
+          </p>
+        </div>
+        <div class="didactic-card">
+          <div class="didactic-tag tree">RMSE</div>
+          <h4>Raiz do Erro Quadrático Médio</h4>
+          <p class="didactic-desc">
+            Raiz quadrada do MSE. Volta para R$/m², então mostra o erro típico da previsão. Quanto menor, melhor.
+          </p>
+        </div>
+      </div>
+    </section>
+
     <!-- Seção de Inteligência de Mercado / Benchmarks por Estado -->
     <section class="card market-summary-section">
       <div class="card-header">
