@@ -12,6 +12,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, List
+from sklearn.linear_model import LinearRegression
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
@@ -37,6 +38,32 @@ class RealEstatePricingEngine:
         self.bairros_meta = self._load_all_states()
         self.metrics = {}
         self.mean_residual_pct = 0.08
+        self.tendencias = self._ajustar_tendencias()
+
+    def _ajustar_tendencias(self) -> Dict[str, LinearRegression]:
+        """
+        Estimação futura: para cada estado, ajusta uma regressão linear
+        ano -> preço médio do m². Foi o método com menor RMSE no backtest
+        (ml/backtest_projecao.py), melhor que a taxa fixa de 5,5% a.a.
+        """
+        tendencias = {}
+        if not os.path.exists(DATASET_PATH):
+            return tendencias
+        df = pd.read_csv(DATASET_PATH)
+        for uf, grupo in df.groupby("estado"):
+            serie = grupo.groupby("ano_transacao")["preco_m2"].mean()
+            X = serie.index.values.reshape(-1, 1)
+            tendencias[uf] = LinearRegression().fit(X, serie.values)
+        return tendencias
+
+    def _fator_tendencia(self, estado: str, ano: int) -> float:
+        """Quanto o m² do estado no 'ano' vale em relação a 2026, segundo a tendência linear."""
+        reg = self.tendencias.get(estado)
+        if reg is None:
+            return (1.0 + 0.055) ** max(0, ano - 2026)  # sem dados: usa a taxa antiga
+        m2_ano = reg.predict([[ano]])[0]
+        m2_2026 = reg.predict([[2026]])[0]
+        return float(m2_ano / m2_2026)
 
     def _load_json(self, path: str) -> List[Dict[str, Any]]:
         if os.path.exists(path):
@@ -117,10 +144,10 @@ class RealEstatePricingEngine:
 
         preco_base_2026 = float(self.model.predict(input_df)[0])
 
-        # Taxa de valorização anual regional para estimação futura (2026-2035)
-        taxa_valorizacao = float(bairro_meta.get("valorizacao_anual", 0.055))
-        anos_futuros = max(0, ano_alvo - 2026)
-        fator_ano_escolhido = (1.0 + taxa_valorizacao) ** anos_futuros
+        # Estimação futura (2026-2035) pela tendência linear do estado
+        fator_ano_escolhido = self._fator_tendencia(estado, ano_alvo)
+        # Valorização média por ano (só para exibir no site)
+        taxa_valorizacao = self._fator_tendencia(estado, 2027) - 1.0
 
         pred_price = preco_base_2026 * fator_ano_escolhido
         preco_m2 = pred_price / area_m2 if area_m2 > 0 else 0.0
@@ -145,8 +172,8 @@ class RealEstatePricingEngine:
 
         # Projeções anuais completas (2027 a 2035) ancoradas no valor base 2026
         estimativa_futuro = []
-        for idx, ano_fut in enumerate(range(2027, 2036), start=1):
-            fator_composto = (1.0 + taxa_valorizacao) ** idx
+        for ano_fut in range(2027, 2036):
+            fator_composto = self._fator_tendencia(estado, ano_fut)
             valor_fut = round(preco_base_2026 * fator_composto, 2)
             preco_m2_fut = round(valor_fut / area_m2, 2) if area_m2 > 0 else 0.0
             estimativa_futuro.append({
@@ -237,8 +264,8 @@ class RealEstatePricingEngine:
 
         # Horizonte futuro selecionado
         if ano_alvo > 2026:
-            ganho_pct = ((1.0 + taxa_valorizacao) ** (ano_alvo - 2026) - 1.0) * 100.0
-            itens.append(f"Projeção futura para {ano_alvo}: estimativa considera valorização regional composta de {taxa_valorizacao*100:.1f}% a.a. (+{ganho_pct:.1f}% sobre 2026).")
+            ganho_pct = (self._fator_tendencia(estado, ano_alvo) - 1.0) * 100.0
+            itens.append(f"Projeção futura para {ano_alvo}: tendência linear do m² em {estado} (cerca de {taxa_valorizacao*100:.1f}% a.a., +{ganho_pct:.1f}% sobre 2026). Método escolhido por ter o menor RMSE no backtest.")
 
         # Idade
         if idade_imovel <= 3:
